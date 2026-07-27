@@ -3,6 +3,7 @@ import { getDBStatus } from '../config/db.js';
 import authRoutes from './authRoutes.js';
 import userRoutes from './userRoutes.js';
 import postRoutes from './postRoutes.js';
+import commentRoutes from './commentRoutes.js';
 import notificationRoutes from './notificationRoutes.js';
 
 const router = express.Router();
@@ -13,11 +14,14 @@ const router = express.Router();
  * @access  Public
  */
 router.get('/health', (_req, res) => {
+  const dbStatus = getDBStatus();
   return res.status(200).json({
-    success: true,
-    message: 'ConnectSphere API Running',
-    database: getDBStatus(),
+    status: dbStatus === 'Connected' ? 'ok' : 'degraded',
+    database: dbStatus.toLowerCase(),
+    uptime: `${Math.floor(process.uptime())}s`,
+    version: '1.0.0',
     environment: process.env.NODE_ENV || 'development',
+    timestamp: new Date().toISOString(),
   });
 });
 
@@ -25,6 +29,7 @@ router.get('/health', (_req, res) => {
 router.use('/auth', authRoutes);
 router.use('/users', userRoutes);
 router.use('/posts', postRoutes);
+router.use('/comments', commentRoutes);
 router.use('/notifications', notificationRoutes);
 
 export default router;

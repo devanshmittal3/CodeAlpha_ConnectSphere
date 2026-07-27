@@ -22,7 +22,7 @@ const Avatar = ({ src, alt = 'User Avatar', size = 'md', isOnline = false, class
   };
 
   return (
-    <div className={`relative inline-block ${className}`}>
+    <div className={`relative inline-block h-fit shrink-0 ${className}`}>
       {src ? (
         <img
           src={src}

@@ -8,6 +8,8 @@ import {
   usernameParamSchema,
   userIdParamSchema,
 } from '../validations/userValidation.js';
+import { feedQuerySchema } from '../validations/postValidation.js';
+import { getUserPostsController } from '../controllers/postController.js';
 
 const router = express.Router();
 
@@ -24,5 +26,14 @@ router.delete('/:id/follow', authenticateJWT, validate(userIdParamSchema), userC
 router.get('/:username', optionalAuth, validate(usernameParamSchema), userController.getProfile);
 router.get('/:username/followers', optionalAuth, validate(usernameParamSchema), userController.getFollowers);
 router.get('/:username/following', optionalAuth, validate(usernameParamSchema), userController.getFollowing);
+
+// User Posts Endpoint
+router.get(
+  '/:username/posts',
+  optionalAuth,
+  validate(usernameParamSchema),
+  validate(feedQuerySchema),
+  getUserPostsController
+);
 
 export default router;

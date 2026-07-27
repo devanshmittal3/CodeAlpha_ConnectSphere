@@ -1,0 +1,26 @@
+# Dependencies
+node_modules/
+client/node_modules/
+server/node_modules/
+
+# Local Data & Database Locks
+data/
+*.log
+*.sqlite
+*.db
+
+# Environment Variables
+.env
+server/.env
+client/.env.local
+
+# Production Builds
+dist/
+client/dist/
+build/
+
+# IDE & System Files
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/

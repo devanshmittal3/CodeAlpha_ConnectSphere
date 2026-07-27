@@ -41,3 +41,15 @@ export const sendError = (res, statusCode = 500, message = 'Internal Server Erro
 
   return res.status(statusCode).json(responsePayload);
 };
+
+/**
+ * Standardized JSON API paginated success response formatter.
+ */
+export const sendPaginatedSuccess = (res, statusCode = 200, message = 'Success', data = [], pagination = {}) => {
+  return res.status(statusCode).json({
+    success: true,
+    message,
+    data,
+    pagination,
+  });
+};

@@ -4,14 +4,22 @@
 
 @layer base {
   body {
-    @apply bg-slate-50 dark:bg-slate-950 text-slate-900 dark:text-slate-100 antialiased selection:bg-brand-500 selection:text-white transition-colors duration-200;
+    @apply bg-slate-100 dark:bg-surface-dark text-slate-900 dark:text-slate-100 antialiased selection:bg-brand-500 selection:text-white transition-colors duration-200 min-h-screen font-sans;
   }
 }
 
 @layer utilities {
   /* Custom glassmorphism utility */
   .glass-card {
-    @apply bg-white/70 dark:bg-slate-900/70 backdrop-blur-md border border-slate-200/50 dark:border-slate-800/50 shadow-glass;
+    @apply bg-white/80 dark:bg-surface-cardDark/80 backdrop-blur-xl border border-slate-200/80 dark:border-slate-800/80 shadow-sm hover:shadow-md transition-all duration-200;
+  }
+
+  .glass-panel {
+    @apply bg-white/90 dark:bg-slate-900/90 backdrop-blur-md border border-slate-200/60 dark:border-slate-800/60;
+  }
+
+  .gradient-border {
+    @apply relative before:absolute before:inset-0 before:p-[1px] before:bg-gradient-to-r before:from-brand-500 before:via-brand-cyan before:to-brand-violet before:rounded-2xl before:-z-10;
   }
   
   /* Smooth scrollbar styling */
@@ -23,6 +31,17 @@
     @apply bg-transparent;
   }
   ::-webkit-scrollbar-thumb {
-    @apply bg-slate-300 dark:bg-slate-700 rounded-full hover:bg-slate-400 dark:hover:bg-slate-600 transition-colors;
+    @apply bg-slate-300 dark:bg-slate-700 rounded-full hover:bg-brand-500 transition-colors;
+  }
+
+  /* Custom badge animations */
+  .badge-pulse {
+    @apply relative flex h-2.5 w-2.5;
+  }
+  .badge-pulse span:first-child {
+    @apply animate-ping absolute inline-flex h-full w-full rounded-full bg-brand-500 opacity-75;
+  }
+  .badge-pulse span:last-child {
+    @apply relative inline-flex rounded-full h-2.5 w-2.5 bg-brand-500;
   }
 }

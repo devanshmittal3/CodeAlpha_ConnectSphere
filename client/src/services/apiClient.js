@@ -7,7 +7,7 @@ import { getAccessToken, setAccessToken, clearAccessToken } from '../utils/token
  */
 const apiClient = axios.create({
   baseURL: API_BASE_URL,
-  timeout: 10000,
+  timeout: 30000,
   headers: {
     'Content-Type': 'application/json',
   },
@@ -48,8 +48,14 @@ apiClient.interceptors.response.use(
     const status = error.response?.status;
     const errorCode = error.response?.data?.code;
 
-    // If error is 401 Unauthorized and not already retrying, and not from the refresh endpoint itself
-    if (status === 401 && originalRequest && !originalRequest._retry && !originalRequest.url?.includes(API_ENDPOINTS.AUTH.REFRESH)) {
+    const isAuthEndpoint =
+      originalRequest?.url?.includes(API_ENDPOINTS.AUTH.LOGIN) ||
+      originalRequest?.url?.includes(API_ENDPOINTS.AUTH.REGISTER) ||
+      originalRequest?.url?.includes(API_ENDPOINTS.AUTH.LOGOUT) ||
+      originalRequest?.url?.includes(API_ENDPOINTS.AUTH.REFRESH);
+
+    // If error is 401 Unauthorized and not already retrying, and not from an auth endpoint itself
+    if (status === 401 && originalRequest && !originalRequest._retry && !isAuthEndpoint) {
       if (isRefreshing) {
         // Queue this request while token refresh is in progress
         return new Promise((resolve, reject) => {

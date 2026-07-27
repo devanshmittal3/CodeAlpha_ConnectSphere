@@ -34,4 +34,18 @@ export const getDBStatus = () => {
   return states[mongoose.connection.readyState] || 'Unknown';
 };
 
+/**
+ * Middleware/helper to ensure database connection is established.
+ */
+export const ensureDBConnected = async (_req, _res, next) => {
+  if (mongoose.connection.readyState !== 1) {
+    try {
+      await connectDB();
+    } catch (err) {
+      logger.error(`Database connection auto-recovery failed: ${err.message}`);
+    }
+  }
+  if (next) next();
+};
+
 export default connectDB;

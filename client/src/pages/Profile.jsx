@@ -1,10 +1,12 @@
-import React, { useState, useEffect, useContext } from 'react';
+import React, { useState, useEffect, useContext, useCallback } from 'react';
 import { useParams, Link } from 'react-router-dom';
-import { Grid, Bookmark, Heart, UserX } from 'lucide-react';
+import { Grid, Bookmark, Heart, UserX, ChevronLeft, ChevronRight, FileText } from 'lucide-react';
 import ProfileHeader from '../components/profile/ProfileHeader.jsx';
 import PostCard from '../components/post/PostCard.jsx';
+import Button from '../components/common/Button.jsx';
 import AuthContext from '../context/AuthContext.jsx';
 import { getProfileByUsername } from '../services/userService.js';
+import { getUserPosts } from '../services/postService.js';
 
 const Profile = () => {
   const { username: paramUsername } = useParams();
@@ -13,7 +15,10 @@ const Profile = () => {
   const targetUsername = paramUsername || currentUser?.username;
 
   const [profile, setProfile] = useState(null);
+  const [posts, setPosts] = useState([]);
+  const [pagination, setPagination] = useState({ page: 1, totalPages: 1, hasNextPage: false });
   const [isLoading, setIsLoading] = useState(true);
+  const [isPostsLoading, setIsPostsLoading] = useState(true);
   const [error, setError] = useState(null);
 
   useEffect(() => {
@@ -49,14 +54,44 @@ const Profile = () => {
     };
   }, [targetUsername]);
 
+  const fetchUserPosts = useCallback((pageToLoad = 1) => {
+    if (!targetUsername) return;
+    setIsPostsLoading(true);
+
+    getUserPosts(targetUsername, pageToLoad, 10)
+      .then((res) => {
+        setPosts(res.data || []);
+        setPagination(res.pagination || { page: pageToLoad, totalPages: 1, hasNextPage: false });
+      })
+      .catch((_err) => {
+        setPosts([]);
+      })
+      .finally(() => {
+        setIsPostsLoading(false);
+      });
+  }, [targetUsername]);
+
+  useEffect(() => {
+    if (profile) {
+      fetchUserPosts(1);
+    }
+  }, [profile, fetchUserPosts]);
+
   const handleProfileUpdated = (updatedProfile) => {
     setProfile(updatedProfile);
+  };
+
+  const handlePostUpdated = (updatedPost) => {
+    setPosts((prev) => prev.map((p) => (p._id === updatedPost._id ? updatedPost : p)));
+  };
+
+  const handlePostDeleted = (deletedId) => {
+    setPosts((prev) => prev.filter((p) => p._id !== deletedId));
   };
 
   if (isLoading) {
     return (
       <div className="space-y-6 animate-fadeIn">
-        {/* Header Skeleton */}
         <div className="bg-white dark:bg-slate-900 rounded-3xl border border-slate-200/60 dark:border-slate-800/60 p-6 space-y-4 animate-pulse">
           <div className="h-44 bg-slate-200 dark:bg-slate-800 rounded-2xl" />
           <div className="flex items-center gap-4">
@@ -89,45 +124,95 @@ const Profile = () => {
     );
   }
 
-  const mockUserPost = {
-    id: 'user-post-1',
-    author: {
-      name: profile.fullName,
-      handle: `@${profile.username}`,
-      avatar: profile.avatar,
-    },
-    timeAgo: '1d ago',
-    content: profile.bio || 'Building scalable social graphs and modern web application UI!',
-    likes: 42,
-    comments: 7,
-    shares: 3,
-    isLiked: false,
-  };
-
   return (
     <div className="space-y-6 animate-fadeIn">
       <ProfileHeader profile={profile} onProfileUpdated={handleProfileUpdated} />
 
-      {/* Tab Navigation Bar */}
+      {/* Navigation Tabs */}
       <div className="flex items-center justify-around border-b border-slate-200/60 dark:border-slate-800/60 bg-white dark:bg-slate-900 rounded-2xl p-1 shadow-sm">
         <button className="flex-1 py-2.5 flex items-center justify-center gap-2 font-bold text-sm text-brand-500 border-b-2 border-brand-500">
           <Grid className="w-4 h-4" />
           <span>Posts</span>
         </button>
-        <button className="flex-1 py-2.5 flex items-center justify-center gap-2 font-medium text-sm text-slate-500 hover:text-slate-900 dark:hover:text-slate-200 transition-colors">
+        <button className="flex-1 py-2.5 flex items-center justify-center gap-2 font-medium text-sm text-slate-400 cursor-not-allowed opacity-60">
           <Heart className="w-4 h-4" />
           <span>Likes</span>
         </button>
-        <button className="flex-1 py-2.5 flex items-center justify-center gap-2 font-medium text-sm text-slate-500 hover:text-slate-900 dark:hover:text-slate-200 transition-colors">
+        <button className="flex-1 py-2.5 flex items-center justify-center gap-2 font-medium text-sm text-slate-400 cursor-not-allowed opacity-60">
           <Bookmark className="w-4 h-4" />
           <span>Saved</span>
         </button>
       </div>
 
       {/* User Posts Stream */}
-      <div className="space-y-6">
-        <PostCard post={mockUserPost} />
-      </div>
+      {isPostsLoading ? (
+        <div className="space-y-4">
+          {[1, 2].map((n) => (
+            <div
+              key={n}
+              className="p-5 rounded-3xl bg-white dark:bg-slate-900 border border-slate-200/60 dark:border-slate-800/60 shadow-sm space-y-4 animate-pulse"
+            >
+              <div className="flex items-center gap-3">
+                <div className="w-10 h-10 rounded-full bg-slate-200 dark:bg-slate-800" />
+                <div className="space-y-2 flex-1">
+                  <div className="h-3 bg-slate-200 dark:bg-slate-800 rounded w-1/3" />
+                  <div className="h-2.5 bg-slate-100 dark:bg-slate-800/60 rounded w-1/4" />
+                </div>
+              </div>
+              <div className="h-3 bg-slate-200 dark:bg-slate-800 rounded w-full" />
+            </div>
+          ))}
+        </div>
+      ) : posts.length === 0 ? (
+        <div className="p-10 rounded-3xl bg-white dark:bg-slate-900 border border-slate-200/60 dark:border-slate-800/60 text-center space-y-3">
+          <div className="w-12 h-12 rounded-full bg-slate-100 dark:bg-slate-800 text-slate-400 flex items-center justify-center mx-auto">
+            <FileText className="w-6 h-6" />
+          </div>
+          <h3 className="text-base font-bold text-slate-900 dark:text-white">No Posts Yet</h3>
+          <p className="text-xs text-slate-500 dark:text-slate-400 max-w-sm mx-auto">
+            @{profile.username} has not published any posts yet.
+          </p>
+        </div>
+      ) : (
+        <div className="space-y-6">
+          {posts.map((post) => (
+            <PostCard
+              key={post._id}
+              post={post}
+              onPostUpdated={handlePostUpdated}
+              onPostDeleted={handlePostDeleted}
+            />
+          ))}
+
+          {pagination.totalPages > 1 && (
+            <div className="flex items-center justify-between pt-4 border-t border-slate-200/60 dark:border-slate-800/60">
+              <Button
+                variant="outline"
+                size="sm"
+                disabled={pagination.currentPage <= 1 || isPostsLoading}
+                onClick={() => fetchUserPosts(pagination.currentPage - 1)}
+                className="flex items-center gap-1"
+              >
+                <ChevronLeft className="w-4 h-4" />
+                <span>Previous</span>
+              </Button>
+              <span className="text-xs font-medium text-slate-500 dark:text-slate-400">
+                Page {pagination.currentPage} of {pagination.totalPages}
+              </span>
+              <Button
+                variant="outline"
+                size="sm"
+                disabled={!pagination.hasNextPage || isPostsLoading}
+                onClick={() => fetchUserPosts(pagination.currentPage + 1)}
+                className="flex items-center gap-1"
+              >
+                <span>Next</span>
+                <ChevronRight className="w-4 h-4" />
+              </Button>
+            </div>
+          )}
+        </div>
+      )}
     </div>
   );
 };

@@ -1,8 +1,43 @@
-import React, { useState, useContext } from 'react';
-import { X, Loader2, Image, Lock, AlertCircle } from 'lucide-react';
+import React, { useState, useContext, useRef } from 'react';
+import { X, Loader2, Lock, AlertCircle, Upload } from 'lucide-react';
 import Button from '../common/Button.jsx';
 import AuthContext from '../../context/AuthContext.jsx';
 import { updateProfile } from '../../services/userService.js';
+
+const compressImage = (file, maxWidth = 800, maxHeight = 800) => {
+  return new Promise((resolve) => {
+    const reader = new FileReader();
+    reader.onload = (e) => {
+      const img = new Image();
+      img.onload = () => {
+        const canvas = document.createElement('canvas');
+        let width = img.width;
+        let height = img.height;
+
+        if (width > height) {
+          if (width > maxWidth) {
+            height = Math.round((height * maxWidth) / width);
+            width = maxWidth;
+          }
+        } else {
+          if (height > maxHeight) {
+            width = Math.round((width * maxHeight) / height);
+            height = maxHeight;
+          }
+        }
+
+        canvas.width = width;
+        canvas.height = height;
+        const ctx = canvas.getContext('2d');
+        ctx.drawImage(img, 0, 0, width, height);
+        resolve(canvas.toDataURL('image/jpeg', 0.85));
+      };
+      img.onerror = () => resolve(e.target.result);
+      img.src = e.target.result;
+    };
+    reader.readAsDataURL(file);
+  });
+};
 
 const EditProfileModal = ({ isOpen, onClose, onProfileUpdated }) => {
   const { user, updateUser } = useContext(AuthContext);
@@ -19,11 +54,40 @@ const EditProfileModal = ({ isOpen, onClose, onProfileUpdated }) => {
   const [isLoading, setIsLoading] = useState(false);
   const [errorMessage, setErrorMessage] = useState('');
 
+  const avatarInputRef = useRef(null);
+  const coverInputRef = useRef(null);
+
   if (!isOpen) return null;
 
   const handleChange = (e) => {
     const { name, value } = e.target;
     setFormData((prev) => ({ ...prev, [name]: value }));
+  };
+
+  const handleAvatarFile = async (e) => {
+    const file = e.target.files?.[0];
+    if (file) {
+      setErrorMessage('');
+      try {
+        const compressed = await compressImage(file, 400, 400);
+        setFormData((prev) => ({ ...prev, avatar: compressed }));
+      } catch (_err) {
+        setErrorMessage('Failed to process avatar image file.');
+      }
+    }
+  };
+
+  const handleCoverFile = async (e) => {
+    const file = e.target.files?.[0];
+    if (file) {
+      setErrorMessage('');
+      try {
+        const compressed = await compressImage(file, 1200, 400);
+        setFormData((prev) => ({ ...prev, coverImage: compressed }));
+      } catch (_err) {
+        setErrorMessage('Failed to process cover image file.');
+      }
+    }
   };
 
   const handleSubmit = async (e) => {
@@ -157,58 +221,68 @@ const EditProfileModal = ({ isOpen, onClose, onProfileUpdated }) => {
             </div>
           </div>
 
-          {/* Avatar URL & Preview */}
+          {/* Avatar Local File Picker */}
           <div>
-            <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1 flex items-center gap-1.5">
-              <Image className="w-3.5 h-3.5 text-brand-500" />
-              <span>Avatar Image URL</span>
+            <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1.5">
+              Avatar Image File
             </label>
+            <input
+              type="file"
+              ref={avatarInputRef}
+              accept="image/*"
+              onChange={handleAvatarFile}
+              className="hidden"
+            />
             <div className="flex items-center gap-3">
-              <input
-                type="text"
-                name="avatar"
-                value={formData.avatar}
-                onChange={handleChange}
-                placeholder="https://images.unsplash.com/..."
-                className="flex-1 px-3.5 py-2.5 rounded-xl bg-white dark:bg-slate-800 text-slate-900 dark:text-white text-sm border border-slate-200 dark:border-slate-700 focus:outline-none focus:ring-2 focus:ring-brand-500"
-              />
+              <button
+                type="button"
+                onClick={() => avatarInputRef.current?.click()}
+                className="px-3.5 py-2 rounded-xl text-xs font-bold bg-slate-100 dark:bg-slate-800 hover:bg-brand-500/10 hover:text-brand-500 border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200 flex items-center gap-1.5 transition-colors"
+              >
+                <Upload className="w-4 h-4 text-brand-500" />
+                <span>Upload Avatar File</span>
+              </button>
+
               {formData.avatar && (
                 <img
                   src={formData.avatar}
                   alt="Avatar preview"
-                  className="w-10 h-10 rounded-full object-cover border border-slate-200 dark:border-slate-700 shrink-0"
-                  onError={(e) => {
-                    e.target.style.display = 'none';
-                  }}
+                  className="w-10 h-10 rounded-full object-cover border-2 border-brand-500 shrink-0"
                 />
               )}
             </div>
           </div>
 
-          {/* Cover Image URL & Preview */}
+          {/* Cover Local File Picker */}
           <div>
-            <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1 flex items-center gap-1.5">
-              <Image className="w-3.5 h-3.5 text-indigo-500" />
-              <span>Cover Banner URL</span>
+            <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1.5">
+              Cover Banner Image File
             </label>
             <input
-              type="text"
-              name="coverImage"
-              value={formData.coverImage}
-              onChange={handleChange}
-              placeholder="https://images.unsplash.com/..."
-              className="w-full px-3.5 py-2.5 rounded-xl bg-white dark:bg-slate-800 text-slate-900 dark:text-white text-sm border border-slate-200 dark:border-slate-700 focus:outline-none focus:ring-2 focus:ring-brand-500"
+              type="file"
+              ref={coverInputRef}
+              accept="image/*"
+              onChange={handleCoverFile}
+              className="hidden"
             />
-            {formData.coverImage && (
-              <img
-                src={formData.coverImage}
-                alt="Cover preview"
-                className="mt-2 w-full h-20 rounded-xl object-cover border border-slate-200 dark:border-slate-700"
-                onError={(e) => {
-                  e.target.style.display = 'none';
-                }}
-              />
-            )}
+            <div className="space-y-2">
+              <button
+                type="button"
+                onClick={() => coverInputRef.current?.click()}
+                className="px-3.5 py-2 rounded-xl text-xs font-bold bg-slate-100 dark:bg-slate-800 hover:bg-brand-500/10 hover:text-brand-500 border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200 flex items-center gap-1.5 transition-colors"
+              >
+                <Upload className="w-4 h-4 text-brand-500" />
+                <span>Upload Cover Banner File</span>
+              </button>
+
+              {formData.coverImage && (
+                <img
+                  src={formData.coverImage}
+                  alt="Cover preview"
+                  className="w-full h-24 rounded-xl object-cover border border-slate-200 dark:border-slate-700"
+                />
+              )}
+            </div>
           </div>
 
           {/* Footer Actions */}
@@ -216,7 +290,7 @@ const EditProfileModal = ({ isOpen, onClose, onProfileUpdated }) => {
             <Button type="button" variant="outline" size="sm" onClick={onClose} disabled={isLoading}>
               Cancel
             </Button>
-            <Button type="submit" variant="primary" size="sm" disabled={isLoading} className="min-w-[100px]">
+            <Button type="submit" variant="primary" size="sm" disabled={isLoading} className="min-w-[110px] cursor-pointer">
               {isLoading ? <Loader2 className="w-4 h-4 animate-spin mx-auto" /> : <span>Save Changes</span>}
             </Button>
           </div>

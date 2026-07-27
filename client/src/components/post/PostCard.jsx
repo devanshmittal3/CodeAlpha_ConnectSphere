@@ -1,95 +1,223 @@
-import React, { useState } from 'react';
-import { Heart, MessageCircle, Share2, Bookmark, MoreHorizontal } from 'lucide-react';
+import React, { useState, useContext } from 'react';
+import { Link } from 'react-router-dom';
+import { MoreHorizontal, Edit3, Trash2, Globe, Users, Lock, MessageSquare, Share2, Bookmark, Check } from 'lucide-react';
 import Avatar from '../common/Avatar.jsx';
+import ImageWithFallback from '../common/ImageWithFallback.jsx';
+import AuthContext from '../../context/AuthContext.jsx';
+import { formatRelativeTime } from '../../utils/dateFormatter.js';
+import EditPostModal from './EditPostModal.jsx';
+import DeletePostModal from './DeletePostModal.jsx';
+import LikeButton from './LikeButton.jsx';
+import LikesModal from './LikesModal.jsx';
+import CommentSection from '../comment/CommentSection.jsx';
 
 /**
- * Modern interactive Post Card component with mock engagement actions for Phase 1 verification.
+ * Modern interactive Post Card component for ConnectSphere.
  */
-const PostCard = ({ post }) => {
-  const [liked, setLiked] = useState(post?.isLiked || false);
-  const [likeCount, setLikeCount] = useState(post?.likes || 0);
-  const [saved, setSaved] = useState(false);
+const PostCard = ({ post, onPostUpdated, onPostDeleted }) => {
+  const { user } = useContext(AuthContext);
+  const [showMenu, setShowMenu] = useState(false);
+  const [isEditOpen, setIsEditOpen] = useState(false);
+  const [isDeleteOpen, setIsDeleteOpen] = useState(false);
 
-  const handleLike = () => {
-    setLiked(!liked);
-    setLikeCount((prev) => (liked ? prev - 1 : prev + 1));
+  const [showComments, setShowComments] = useState(false);
+  const [isLikesModalOpen, setIsLikesModalOpen] = useState(false);
+  const [commentsCount, setCommentsCount] = useState(post?.commentsCount || 0);
+
+  const [isBookmarked, setIsBookmarked] = useState(false);
+  const [copiedLink, setCopiedLink] = useState(false);
+
+  if (!post) return null;
+
+  const authorName = post.author?.fullName || 'Anonymous User';
+  const authorUsername = post.author?.username || 'user';
+  const authorAvatar = post.author?.avatar;
+  const isOwner = user && post.author?._id === user._id;
+  const imageUrl = post.image || post.mediaUrl;
+
+  const getVisibilityIcon = () => {
+    if (post.visibility === 'followers') return <Users className="w-3 h-3 text-brand-500" title="Followers only" />;
+    if (post.visibility === 'private') return <Lock className="w-3 h-3 text-amber-500" title="Private" />;
+    return <Globe className="w-3 h-3 text-emerald-500" title="Public" />;
+  };
+
+  const handleCommentCountDelta = (delta) => {
+    setCommentsCount((prev) => Math.max(0, prev + delta));
+  };
+
+  const handleCopyLink = () => {
+    navigator.clipboard.writeText(window.location.href);
+    setCopiedLink(true);
+    setTimeout(() => setCopiedLink(false), 2000);
   };
 
   return (
-    <article className="p-5 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200/60 dark:border-slate-800/60 shadow-sm hover:shadow-md transition-all duration-200 space-y-4">
+    <article
+      className={`p-5 rounded-3xl bg-white dark:bg-surface-cardDark border border-slate-200/80 dark:border-surface-borderDark shadow-sm hover:shadow-md transition-all duration-200 space-y-4 ${
+        post.isOptimistic ? 'opacity-70 pointer-events-none' : ''
+      }`}
+    >
       {/* Author Header */}
       <div className="flex items-center justify-between">
         <div className="flex items-center gap-3">
-          <Avatar src={post?.author?.avatar} alt={post?.author?.name} size="md" />
+          <Link to={`/profile/${authorUsername}`} aria-label={`View ${authorName}'s profile`}>
+            <Avatar src={authorAvatar} alt={authorName} size="md" className="ring-2 ring-brand-500/20" />
+          </Link>
           <div>
             <div className="flex items-center gap-1.5">
-              <h4 className="font-bold text-sm text-slate-900 dark:text-white hover:underline cursor-pointer">
-                {post?.author?.name || 'Anonymous User'}
-              </h4>
+              <Link
+                to={`/profile/${authorUsername}`}
+                className="font-extrabold text-sm text-slate-900 dark:text-white hover:text-brand-500 transition-colors cursor-pointer"
+              >
+                {authorName}
+              </Link>
               <span className="text-xs text-slate-400">•</span>
-              <span className="text-xs font-medium text-slate-500 dark:text-slate-400">{post?.timeAgo || 'Just now'}</span>
+              <span className="text-xs font-medium text-slate-500 dark:text-slate-400">
+                {formatRelativeTime(post.createdAt)}
+              </span>
+              <span className="text-xs text-slate-400 ml-1">{getVisibilityIcon()}</span>
             </div>
-            <p className="text-xs text-slate-500 dark:text-slate-400">{post?.author?.handle || '@user'}</p>
+            <Link to={`/profile/${authorUsername}`} className="text-xs font-semibold text-brand-600 dark:text-brand-400 hover:underline">
+              @{authorUsername}
+            </Link>
           </div>
         </div>
-        <button className="p-1.5 rounded-full text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors">
-          <MoreHorizontal className="w-5 h-5" />
-        </button>
+
+        {/* Owner Action Options Menu */}
+        {isOwner && (
+          <div className="relative">
+            <button
+              onClick={() => setShowMenu((prev) => !prev)}
+              aria-label="Post actions menu"
+              className="p-1.5 rounded-full text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors focus:outline-none focus:ring-2 focus:ring-brand-500"
+            >
+              <MoreHorizontal className="w-5 h-5" />
+            </button>
+
+            {showMenu && (
+              <div
+                className="absolute right-0 mt-1 w-36 bg-white dark:bg-slate-800 rounded-2xl shadow-xl border border-slate-100 dark:border-slate-700 py-1.5 z-20 animate-fadeIn"
+                onMouseLeave={() => setShowMenu(false)}
+              >
+                <button
+                  onClick={() => {
+                    setShowMenu(false);
+                    setIsEditOpen(true);
+                  }}
+                  className="w-full px-3 py-2 text-xs text-left font-bold text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-700/60 flex items-center gap-2"
+                >
+                  <Edit3 className="w-3.5 h-3.5 text-brand-500" />
+                  <span>Edit Post</span>
+                </button>
+                <button
+                  onClick={() => {
+                    setShowMenu(false);
+                    setIsDeleteOpen(true);
+                  }}
+                  className="w-full px-3 py-2 text-xs text-left font-bold text-rose-600 dark:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-950/40 flex items-center gap-2"
+                >
+                  <Trash2 className="w-3.5 h-3.5" />
+                  <span>Delete Post</span>
+                </button>
+              </div>
+            )}
+          </div>
+        )}
       </div>
 
       {/* Post Content Body */}
-      <p className="text-sm text-slate-800 dark:text-slate-200 leading-relaxed whitespace-pre-wrap">
-        {post?.content}
+      <p className="text-sm text-slate-800 dark:text-slate-100 leading-relaxed whitespace-pre-wrap font-normal">
+        {post.content}
       </p>
 
-      {/* Optional Media Attachment */}
-      {post?.mediaUrl && (
-        <div className="rounded-xl overflow-hidden border border-slate-200/50 dark:border-slate-800/50 max-h-[450px] bg-slate-100 dark:bg-slate-950">
-          <img src={post.mediaUrl} alt="Post attachment" className="w-full h-full object-cover hover:scale-[1.01] transition-transform duration-300" />
+      {/* Media Attachment */}
+      {imageUrl && (
+        <div className="rounded-2xl overflow-hidden border border-slate-200/60 dark:border-slate-800/60 max-h-[450px] bg-slate-100 dark:bg-slate-950">
+          <ImageWithFallback
+            src={imageUrl}
+            alt="Post attachment"
+            className="w-full h-full object-cover hover:scale-[1.01] transition-transform duration-300"
+          />
         </div>
       )}
 
-      {/* Engagement Action Bar */}
-      <div className="pt-2 border-t border-slate-100 dark:border-slate-800/80 flex items-center justify-between text-slate-500 dark:text-slate-400">
+      {/* Interactive Engagement Bar */}
+      <div className="flex items-center justify-between pt-3 border-t border-slate-100 dark:border-slate-800/80">
         <div className="flex items-center gap-6">
+          <LikeButton
+            postId={post._id}
+            initialIsLiked={post.isLiked}
+            initialLikesCount={post.likesCount || 0}
+            onLikesModalClick={() => setIsLikesModalOpen(true)}
+          />
+
           <button
-            onClick={handleLike}
-            className={`flex items-center gap-1.5 text-xs font-semibold group transition-colors ${
-              liked ? 'text-rose-500' : 'hover:text-rose-500'
-            }`}
+            onClick={() => setShowComments(!showComments)}
+            aria-label="View comments"
+            className="flex items-center gap-1.5 p-2 rounded-full text-slate-500 dark:text-slate-400 hover:text-brand-500 hover:bg-brand-500/10 transition-all cursor-pointer focus:outline-none"
           >
-            <div className={`p-2 rounded-full group-hover:bg-rose-500/10 transition-colors ${liked ? 'bg-rose-500/10' : ''}`}>
-              <Heart className={`w-4 h-4 ${liked ? 'fill-rose-500 text-rose-500 animate-bounce' : ''}`} />
-            </div>
-            <span>{likeCount}</span>
-          </button>
-
-          <button className="flex items-center gap-1.5 text-xs font-semibold hover:text-brand-500 group transition-colors">
-            <div className="p-2 rounded-full group-hover:bg-brand-500/10 transition-colors">
-              <MessageCircle className="w-4 h-4" />
-            </div>
-            <span>{post?.comments || 0}</span>
-          </button>
-
-          <button className="flex items-center gap-1.5 text-xs font-semibold hover:text-emerald-500 group transition-colors">
-            <div className="p-2 rounded-full group-hover:bg-emerald-500/10 transition-colors">
-              <Share2 className="w-4 h-4" />
-            </div>
-            <span>{post?.shares || 0}</span>
+            <MessageSquare className="w-4 h-4" />
+            <span className="text-xs font-bold">{commentsCount}</span>
           </button>
         </div>
 
-        <button
-          onClick={() => setSaved(!saved)}
-          className={`p-2 rounded-full transition-colors ${
-            saved ? 'text-brand-500 bg-brand-500/10' : 'hover:text-brand-500 hover:bg-brand-500/10'
-          }`}
-        >
-          <Bookmark className={`w-4 h-4 ${saved ? 'fill-brand-500' : ''}`} />
-        </button>
+        <div className="flex items-center gap-2">
+          {/* Bookmark Button */}
+          <button
+            onClick={() => setIsBookmarked((prev) => !prev)}
+            title={isBookmarked ? 'Remove Bookmark' : 'Bookmark Post'}
+            className={`p-2 rounded-full transition-all ${
+              isBookmarked
+                ? 'text-brand-500 bg-brand-500/10'
+                : 'text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800'
+            }`}
+          >
+            <Bookmark className="w-4 h-4 fill-current" />
+          </button>
+
+          {/* Share / Copy Link Button */}
+          <button
+            onClick={handleCopyLink}
+            title="Share post"
+            className="p-2 rounded-full text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 transition-all relative"
+          >
+            {copiedLink ? <Check className="w-4 h-4 text-emerald-500" /> : <Share2 className="w-4 h-4" />}
+          </button>
+        </div>
       </div>
+
+      {/* Expandable Comment Section */}
+      {showComments && (
+        <CommentSection postId={post._id} onCommentCountChange={handleCommentCountDelta} />
+      )}
+
+      {/* Modals for Edit, Delete & Likes */}
+      {isLikesModalOpen && (
+        <LikesModal
+          isOpen={isLikesModalOpen}
+          onClose={() => setIsLikesModalOpen(false)}
+          postId={post._id}
+        />
+      )}
+
+      {isOwner && (
+        <>
+          <EditPostModal
+            isOpen={isEditOpen}
+            onClose={() => setIsEditOpen(false)}
+            post={post}
+            onPostUpdated={onPostUpdated}
+          />
+          <DeletePostModal
+            isOpen={isDeleteOpen}
+            onClose={() => setIsDeleteOpen(false)}
+            postId={post._id}
+            onPostDeleted={onPostDeleted}
+          />
+        </>
+      )}
     </article>
   );
 };
 
-export default PostCard;
+export default React.memo(PostCard);
